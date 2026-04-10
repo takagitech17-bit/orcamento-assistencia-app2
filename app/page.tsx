@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, type ReactNode } from "react";
-
+import { supabase } from "@/lib/supabase";
 const CHAVE_APP = "assistencia_app_v1";
 
 type Tone = "slate" | "green" | "yellow" | "red" | "blue";
@@ -201,7 +201,22 @@ export default function Home() {
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [supabaseKey, setSupabaseKey] = useState("");
   const [nomeEmpresa, setNomeEmpresa] = useState("Takagi Tech");
-
+  useEffect(() => {
+    const carregarUsuario = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+  
+      if (user) {
+        setUsuario({
+          nome: user.email || "Administrador",
+          email: user.email || "",
+        });
+      }
+    };
+  
+    carregarUsuario();
+  }, []);
   useEffect(() => {
     const salvo = window.localStorage.getItem(CHAVE_APP);
     if (!salvo) return;
@@ -305,18 +320,36 @@ export default function Home() {
     );
   };
 
-  const fazerLogin = () => {
+  const fazerLogin = async () => {
     if (!emailLogin || !senhaLogin) {
       setMensagemLogin("Preencha e-mail e senha.");
       return;
     }
-
-    setUsuario({ nome: "Administrador", email: emailLogin });
-    setMensagemLogin("");
-    setAba("dashboard");
+  
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: emailLogin,
+      password: senhaLogin,
+    });
+  
+    if (error) {
+      setMensagemLogin(error.message);
+      return;
+    }
+  
+    if (data.user) {
+      setUsuario({
+        nome: data.user.email || "Administrador",
+        email: data.user.email || emailLogin,
+      });
+      setMensagemLogin("");
+      setAba("dashboard");
+    }
   };
 
-  const sair = () => setUsuario(null);
+  const sair = async () => {
+    await supabase.auth.signOut();
+    setUsuario(null);
+  };
 
   const salvarOrcamento = () => {
     if (!formulario.cliente || !formulario.aparelho || total <= 0) {
